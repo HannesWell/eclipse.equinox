@@ -38,7 +38,7 @@ def runOnNativeBuildAgent(String platform, Closure body) {
 
 /** Returns the download URL of the JDK against whose C headers (in the 'include/' folder) and native libraries the natives are compiled.*/
 def getNativeJdkUrl(String os, String arch) { // To update the used JDK version update the URL template below
-	return "https://download.eclipse.org/justj/jres/25/downloads/20260826_0616/org.eclipse.justj.openjdk.hotspot.jre.minimal.stripped-25.0.4.1-${os}-${arch}.tar.gz"
+	return "https://download.eclipse.org/justj/jres/25/downloads/20261124_0953/org.eclipse.justj.openjdk.hotspot.jre.minimal.stripped-25.0.5.1-${os}-${arch}.tar.gz"
 }
 
 def isOnMainIshBranch() {
@@ -128,6 +128,7 @@ pipeline {
 							dir("${LAUNCHER_SOURCES_PATH}") {
 								def newVersion = getLauncherVersion('min_ver').toInteger() + 1
 								sh "sed -i -e 's/min_ver=.*/min_ver=${newVersion}/' make_version.mak"
+								sh 'cp -r ../tools/* .'
 								for (ws in BUILD_NATIVES) {
 									stash name:"equinox.launcher.sources.${ws}", includes: "*,${ws}/"
 								}
@@ -172,26 +173,25 @@ pipeline {
 									echo "Skip native build for platform ${PLATFORM}"
 									return;
 								}
-								dir("jdk-download-${os}.${arch}") {
-									// Fetch the JDK, which provides the C header files and shared native libraries against which the native code is built.
-									sh "curl ${getNativeJdkUrl(os, arch)} | tar -xzf - include/ lib/"
-									stash name:"jdk.resources.${os}.${arch}", includes: "include/,lib/"
-									deleteDir()
-								}
 								runOnNativeBuildAgent("${PLATFORM}") {
 									cleanWs() // workspace not cleaned by default
 									echo "Build launcher binaries for OS: ${os}, ARCH: ${arch}"
 									unstash "equinox.launcher.sources.${ws}"
-									dir('jdk.resources') {
-										unstash "jdk.resources.${os}.${arch}"
+									def javaHome;
+									dir("jdk-${os}.${arch}") {
+										// Fetch the JDK, which provides the C header files and shared native libraries against which the native code is built.
+										sh "curl ${getNativeJdkUrl(os, arch)} | tar -xzf -"
+										javaHome = pwd()
 									}
-									withEnv(["JAVA_HOME=${WORKSPACE}/jdk.resources", "EXE_OUTPUT_DIR=${WORKSPACE}/libs", "LIB_OUTPUT_DIR=${WORKSPACE}/libs"]) {
-										dir(ws) {
-											if (isUnix()) {
-												sh "sh build.sh -ws ${ws} -os ${os} -arch ${arch} checklibs install"
-											} else {
-												bat "cmd /c build.bat -ws ${ws} -os ${os} -arch ${arch} install"
-											}
+									withEnv(["JAVA_HOME=${javaHome}", "PATH+EQUINOX_JDK=${javaHome}/bin", "EXE_OUTPUT_DIR=${WORKSPACE}/libs", "LIB_OUTPUT_DIR=${WORKSPACE}/libs"]) {
+										def buildScript = """
+											java --version
+											java build.java -ws ${ws} -os ${os} -arch ${arch} ${ os == 'linux' ? 'checklibs ' : '' }install
+										"""
+										if (isUnix()) {
+											sh buildScript
+										} else {
+											bat buildScript
 										}
 									}
 									dir('libs') {
