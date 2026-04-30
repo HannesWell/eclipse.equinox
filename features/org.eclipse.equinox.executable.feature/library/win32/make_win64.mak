@@ -22,6 +22,8 @@
 # DEFAULT_WS      - the default value of the "-ws" switch
 # JAVA_HOME       - the location of the JDK for JNI includes
 
+#TODO: How are these values actually read by the compiler?
+# TODO: Test constants for other make files?!
 APPVER=6.0
 _WIN32_WINNT=0x0600
 
