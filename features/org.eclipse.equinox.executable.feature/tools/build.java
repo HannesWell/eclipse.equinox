@@ -16,15 +16,6 @@
  *     Hannes Wellmann - Convert build shell scripts into plain Java script
  *******************************************************************************/
 
-static final String OS = "-os";
-static final String WS = "-ws";
-static final String ARCH = "-arch";
-static final String JAVA_HOME = "-java";
-static final String OUTPUT = "-output";
-
-static final String TARGET_CLEAN = "clean";
-static final String TARGET_INSTALL = "install";
-
 /// Use:
 /// ```
 /// java build.java [install] [<optional switches>] [clean]
@@ -49,11 +40,11 @@ static final String TARGET_INSTALL = "install";
 /// ```
 ///
 void main(String[] args) throws Exception {
-	Map<String, String> arg = new HashMap<>();
-	List<String> arguments = readArguments(args, Set.of(OS, WS, ARCH, JAVA_HOME, OUTPUT), arg);
+	var arguments = new Arguments(new ArrayList<>(Arrays.asList(args)));
 
-	OperatingSystem os = OperatingSystem.fromID(arg.get(OS));
-	String ws = arg.get(WS);
+	String osId = arguments.get("-os").orElse(null);
+	var os = OperatingSystem.fromID(osId);
+	String ws = arguments.get("-ws").orElse(null);
 	if (os == null && ws == null) {
 		os = OperatingSystem.autoDetect();
 	}
@@ -62,14 +53,14 @@ void main(String[] args) throws Exception {
 	} else if (os == null) {
 		os = OperatingSystem.ofWindowSystem(ws);
 	}
-	String arch = arg.get(ARCH);
-	if (arch == null) {
-		arch = autoDetectCPUArchitecture();
-	}
-	String programOutput = arg.getOrDefault(OUTPUT, "eclipse" + (os == OperatingSystem.WINDOWS ? ".exe" : ""));
-	String javaHome = arg.getOrDefault(JAVA_HOME, System.getProperty("java.home"));
-	boolean install = arguments.remove(TARGET_INSTALL);
-	boolean clean = arguments.remove(TARGET_CLEAN);
+	String arch = arguments.get("-arch") //
+			.orElseGet(this::autoDetectCPUArchitecture);
+	String programOutput = arguments.get("-output") //
+			.orElse("eclipse" + (os == OperatingSystem.WINDOWS ? ".exe" : ""));
+	String javaHome = arguments.get("-java") //
+			.orElse(System.getProperty("java.home"));
+	boolean install = arguments.remaining().remove("install");
+	boolean clean = arguments.remaining().remove("clean");
 
 	Map<String, String> environment = new HashMap<>();
 	environment.put("PROGRAM_OUTPUT", programOutput);
@@ -92,7 +83,7 @@ void main(String[] args) throws Exception {
 	IO.println("  for OS: " + os.identifier + ", WS: " + ws + ", ARCH: " + arch);
 	IO.println("  using JDK headers at: " + javaHome);
 
-	List<String> commands = new ArrayList<>(arguments);
+	List<String> commands = new ArrayList<>(arguments.remaining());
 	if (install || !clean) { // call 'all' also as default
 		commands.addFirst("all");
 	}
@@ -111,6 +102,7 @@ void main(String[] args) throws Exception {
 		}
 		commands.addAll(0, List.of(msvcHome.resolve(VC_VARSALL_BAT).toString(), buildArch, "&&"));
 	}
+	// TODO: Check mac too! There was a translation in case of ARM
 
 	if (clean) {
 		IO.println("Cleaning working directory: " + workingDir);
@@ -160,18 +152,19 @@ void main(String[] args) throws Exception {
 	}
 }
 
-List<String> readArguments(String[] args, Set<String> keys, Map<String, String> readValues) {
-	List<String> arguments = new ArrayList<>(Arrays.asList(args));
-	for (int i = 1; i < arguments.size(); i++) {
-		String key = arguments.get(i - 1);
-		String value = arguments.get(i);
-		if (keys.contains(key) && !value.isBlank()) {
-			readValues.put(key, value);
-			arguments.remove(--i);
-			arguments.remove(i);
+record Arguments(List<String> remaining) {
+
+	public Optional<String> get(String key) {
+		for (int i = 1; i < remaining.size(); i++) {
+			if (key.equals(remaining.get(i - 1))) {
+				String value = remaining.get(i);
+				remaining.remove(i);
+				remaining.remove(i - 1);
+				return Optional.of(value);
+			}
 		}
+		return Optional.empty();
 	}
-	return arguments; // passed through arguments
 }
 
 enum OperatingSystem {
@@ -210,7 +203,7 @@ enum OperatingSystem {
 			return WINDOWS;
 		} else {
 			throw new IllegalStateException(
-					"Failed to determine OS from name <" + osName + ">. Specify " + OS + " or " + WS + " explicity");
+					"Failed to determine OS from name <" + osName + ">. Specify -os or -ws arguments explicity");
 		}
 	}
 }
