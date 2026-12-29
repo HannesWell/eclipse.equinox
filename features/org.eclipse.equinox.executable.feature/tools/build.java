@@ -50,7 +50,7 @@ static final String TARGET_INSTALL = "install";
 ///
 void main(String[] args) throws Exception {
 	Map<String, String> arg = new HashMap<>();
-	List<String> arguments = readArguments(args, arg);
+	List<String> arguments = readArguments(args, Set.of(OS, WS, ARCH, JAVA_HOME, OUTPUT), arg);
 
 	OperatingSystem os = OperatingSystem.fromID(arg.get(OS));
 	String ws = arg.get(WS);
@@ -60,7 +60,7 @@ void main(String[] args) throws Exception {
 	if (ws == null) {
 		ws = os.defaultWindowingSystem;
 	} else if (os == null) {
-		os = OperatingSystem.ofWindowingSystem(ws);
+		os = OperatingSystem.ofWindowSystem(ws);
 	}
 	String arch = arg.get(ARCH);
 	if (arch == null) {
@@ -160,14 +160,13 @@ void main(String[] args) throws Exception {
 	}
 }
 
-static List<String> readArguments(String[] args, Map<String, String> argumentValue) {
-	Set<String> processedArguments = Set.of(OS, WS, ARCH, JAVA_HOME, OUTPUT);
+List<String> readArguments(String[] args, Set<String> keys, Map<String, String> readValues) {
 	List<String> arguments = new ArrayList<>(Arrays.asList(args));
 	for (int i = 1; i < arguments.size(); i++) {
 		String key = arguments.get(i - 1);
 		String value = arguments.get(i);
-		if (processedArguments.contains(key) && !value.isBlank()) {
-			argumentValue.put(key, value);
+		if (keys.contains(key) && !value.isBlank()) {
+			readValues.put(key, value);
 			arguments.remove(--i);
 			arguments.remove(i);
 		}
@@ -190,17 +189,19 @@ enum OperatingSystem {
 		if (id == null) { // id may be null
 			return null;
 		}
-		return Arrays.stream(OperatingSystem.values()).filter(os -> os.identifier.equals(id)).findFirst()
-				.orElseThrow(() -> new NoSuchElementException("No OS with id: " + id));
+		return Arrays.stream(OperatingSystem.values()) //
+				.filter(os -> os.identifier.equals(id)) //
+				.findFirst().orElseThrow(() -> new NoSuchElementException("No OS found with id: " + id));
 	}
 
-	static OperatingSystem ofWindowingSystem(String ws) {
-		return Arrays.stream(OperatingSystem.values()).filter(o -> o.defaultWindowingSystem.equals(ws)).findFirst()
-				.orElseThrow(() -> new NoSuchElementException("No default OS for WS: " + ws));
+	static OperatingSystem ofWindowSystem(String ws) {
+		return Arrays.stream(OperatingSystem.values()) //
+				.filter(o -> o.defaultWindowingSystem.equals(ws)) //
+				.findFirst().orElseThrow(() -> new NoSuchElementException("No default OS for WS: " + ws));
 	}
 
 	static OperatingSystem autoDetect() {
-		String osName = System.getProperty("os.name").toLowerCase(Locale.ENGLISH);
+		String osName = System.getProperty("os.name").toLowerCase(Locale.ROOT);
 		if (osName.startsWith("linux")) {
 			return LINUX;
 		} else if (osName.startsWith("mac os")) {
@@ -214,7 +215,7 @@ enum OperatingSystem {
 	}
 }
 
-static String autoDetectCPUArchitecture() {
+String autoDetectCPUArchitecture() {
 	String arch;
 	String archProperty = System.getProperty("os.arch");
 	// For possible values see:
@@ -229,7 +230,7 @@ static String autoDetectCPUArchitecture() {
 	return arch;
 }
 
-static Path workingDirectory(String ws) throws URISyntaxException, IOException {
+Path workingDirectory(String ws) throws URISyntaxException, IOException {
 	Path workingDirectory = Path.of(".").toRealPath();
 	Path searchDirectory = workingDirectory;
 	for (int i = 0; i < 2; i++) {
@@ -243,39 +244,41 @@ static Path workingDirectory(String ws) throws URISyntaxException, IOException {
 	throw new IllegalStateException("Failed to determine source directory from " + workingDirectory);
 }
 
-static void clean(Path workingDir, String programOutput) throws IOException {
-	try (Stream<Path> files = Files.list(workingDir)) {
-		List<String> deletionExtensions = List.of(".o", ".obj", ".exp", ".res", ".lib", ".exe", ".so", ".dll");
-		Stream<Path> filesToDelete = files.filter(file -> {
-			String filename = file.getFileName().toString();
-			return filename.equals(programOutput) || deletionExtensions.stream().anyMatch(filename::endsWith);
-		}).filter(Files::isRegularFile);
-		for (Path file : (Iterable<Path>) filesToDelete::iterator) {
-			Files.delete(file);
+static final List<String> DELETED_EXTENSIONS = List.of(".o", ".obj", ".exp", ".res", ".lib", ".exe", ".so", ".dll");
+
+void clean(Path workingDir, String programOutput) throws IOException {
+	try (DirectoryStream<Path> entries = Files.newDirectoryStream(workingDir, file -> {
+		String filename = file.getFileName().toString();
+		return filename.equals(programOutput) || DELETED_EXTENSIONS.stream().anyMatch(filename::endsWith);
+	})) {
+		for (Path path : entries) {
+			if (Files.isRegularFile(path)) {
+				Files.delete(path);
+			}
 		}
 	}
 }
 
-static Path moveFileInto(Path file, Path targetDir) throws IOException {
+Path moveFileInto(Path file, Path targetDir) throws IOException {
 	Files.createDirectories(targetDir);
 	return Files.move(file, targetDir.resolve(file.getFileName()), StandardCopyOption.REPLACE_EXISTING);
 }
 
-static Stream<Path> libraryFiles(Path workingDir) throws IOException {
+Stream<Path> libraryFiles(Path workingDir) throws IOException {
 	return Files.list(workingDir).filter(file -> {
 		String name = file.getFileName().toString();
 		return name.startsWith("eclipse_") && (name.endsWith(".so") || name.endsWith(".dll"));
 	}).filter(Files::isRegularFile);
 }
 
-static String getEnvOrDefault(String name, String defaultValue) {
+String getEnvOrDefault(String name, String defaultValue) {
 	String value = System.getenv(name);
 	return value != null ? value : defaultValue;
 }
 
 static final Path VC_VARSALL_BAT = Path.of("VC/Auxiliary/Build/vcvarsall.bat");
 
-static Path findVisualStudio() {
+Path findVisualStudio() {
 	String version = getEnvOrDefault("MSVC_VERSION", "auto");
 	String edition = getEnvOrDefault("MSVC_EDITION", "auto");
 	Path msvcHome = Optional.ofNullable(System.getenv("MSVC_HOME")).map(Path::of).orElse(null);
@@ -301,7 +304,7 @@ static Path findVisualStudio() {
 	return msvcHome;
 }
 
-static BiConsumer<Path, Consumer<Path>> appendPaths(String value, String... autoPaths) {
+BiConsumer<Path, Consumer<Path>> appendPaths(String value, String... autoPaths) {
 	return (basePath, downStream) -> {
 		if (value.equals("auto")) {
 			Arrays.stream(autoPaths).map(basePath::resolve).forEach(downStream);
