@@ -38,7 +38,7 @@ def runOnNativeBuildAgent(String platform, Closure body) {
 
 /** Returns the download URL of the JDK against whose C headers (in the 'include/' folder) and native libraries the natives are compiled.*/
 def getNativeJdkUrl(String os, String arch) { // To update the used JDK version update the URL template below
-	return "https://download.eclipse.org/justj/jres/25/downloads/20261124_0953/org.eclipse.justj.openjdk.hotspot.jre.minimal.stripped-25.0.5.1-${os}-${arch}.tar.gz"
+	return "https://download.eclipse.org/justj/jres/25/downloads/20261124_0953/org.eclipse.justj.openjdk.hotspot.jre.base.stripped-25.0.5.1-${os}-${arch}.tar.gz"
 }
 
 def isOnMainIshBranch() {
@@ -125,12 +125,11 @@ pipeline {
 						echo "Natives changed since tag '${latestTag}': ${BUILD_NATIVES}, commons changed: ${commonNativesChanged}"
 						if (BUILD_NATIVES) {
 							// Increment versions if any OS changed and write new tags for changed OS
-							dir("${LAUNCHER_SOURCES_PATH}") {
+							dir("${LAUNCHER_SOURCES_PATH}/..") { //TODO: new variable
 								def newVersion = getLauncherVersion('min_ver').toInteger() + 1
-								sh "sed -i -e 's/min_ver=.*/min_ver=${newVersion}/' make_version.mak"
-								sh 'cp -r ../tools/* .'
+								sh "sed -i -e 's/min_ver=.*/min_ver=${newVersion}/' library/make_version.mak"
 								for (ws in BUILD_NATIVES) {
-									stash name:"equinox.launcher.sources.${ws}", includes: "*,${ws}/"
+									stash name:"equinox.launcher.sources.${ws}", includes: "library/*,library/${ws}/,tools/"
 								}
 							}
 							def newLauncherTag = buildCurrentLauncherTag()
@@ -186,7 +185,7 @@ pipeline {
 									withEnv(["JAVA_HOME=${javaHome}", "PATH+EQUINOX_JDK=${javaHome}/bin", "EXE_OUTPUT_DIR=${WORKSPACE}/libs", "LIB_OUTPUT_DIR=${WORKSPACE}/libs"]) {
 										def buildScript = """
 											java --version
-											java build.java -ws ${ws} -os ${os} -arch ${arch} ${ os == 'linux' ? 'checklibs ' : '' }install
+											java tools/build.java -ws ${ws} -os ${os} -arch ${arch} ${ os == 'linux' ? 'checklibs ' : '' }install
 										"""
 										if (isUnix()) {
 											sh buildScript

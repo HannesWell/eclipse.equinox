@@ -81,6 +81,9 @@ void main(String[] args) throws Exception {
 		IO.println("Cleaning working directory: " + workingDir);
 		clean(workingDir, programOutput);
 		IO.println();
+		if (!install && arguments.remaining().isEmpty()) {
+			return; // clean only invocation
+		}
 	}
 
 	IO.println("Building Equinox launcher binaries with " + String.join(" ", makeCommand));
@@ -89,7 +92,7 @@ void main(String[] args) throws Exception {
 	IO.println("  using JDK headers at: " + javaHome);
 
 	List<String> commands = new ArrayList<>(arguments.remaining());
-	if (install || !clean) { // call 'all' also as default
+	if (install) { // install implies the 'all' target
 		commands.addFirst("all");
 	}
 	commands.addAll(0, makeCommand);
@@ -121,7 +124,7 @@ void main(String[] args) throws Exception {
 		Path binariesDir = Path.of(getEnvOrDefault("BINARIES_DIR", workingDir + "/../../../../../equinox.binaries"));
 		Path defaultExePath = Path.of("org.eclipse.equinox.executable", "bin", ws, os.identifier, arch);
 		if (os == OperatingSystem.MACOS) {
-			defaultExePath.resolve("Eclipse.app/Contents/MacOS");
+			defaultExePath = defaultExePath.resolve("Eclipse.app/Contents/MacOS");
 		}
 		Path exeOutputDir = Path.of(getEnvOrDefault("EXE_OUTPUT_DIR", binariesDir + "/" + defaultExePath)).normalize()
 				.toAbsolutePath();

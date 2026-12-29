@@ -38,4 +38,4 @@ See the build scripts and make files for further options.
 ### Cross compilation
 
 Some platforms can build for another CPU architecture by passing `-arch <target-arch>`, provided the tools for that architecture are installed.
-For example, on an `x86_64` Windows machine `build.bat -arch aarch64 -java <path-to-arm-jdk>` builds the binaries for Windows on ARM.
+For example, on an `x86_64` Windows machine `java tools/build.java -arch aarch64 -java <path-to-arm-jdk>` builds the binaries for Windows on ARM.

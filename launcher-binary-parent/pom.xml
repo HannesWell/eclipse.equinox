@@ -105,8 +105,8 @@
                     <condition property="swt.build.natives">
                       <equals arg1="${native}" arg2="${ws}.${os}.${arch}"/>
                     </condition>
-                    <exec if:true="${swt.build.natives}" dir="${natives.source.dir}" executable="java">
-                      <arg line="tools/build.java clean"/>
+                    <exec if:true="${swt.build.natives}" dir="${natives.source.dir}" executable="java" failonerror="true">
+                      <arg line="tools/build.java clean -ws ${ws}"/>
                     </exec>
                   </target>
                 </configuration>

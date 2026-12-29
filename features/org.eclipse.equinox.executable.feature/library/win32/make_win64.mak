@@ -24,13 +24,12 @@
 
 #TODO: How are these values actually read by the compiler?
 # TODO: Test constants for other make files?!
-APPVER=4.0
-_WIN32_WINNT=0x0400
-_WIN32_IE=0x0300
 
 !include <..\make_version.mak>
 
-PROGRAM_OUTPUT=eclipse.exe
+!IFNDEF PROGRAM_OUTPUT
+	PROGRAM_OUTPUT = eclipse.exe
+!ENDIF
 # Separate filename from extention
 PROGRAM_NAME=$(PROGRAM_OUTPUT:.exe=)
 
@@ -58,41 +57,41 @@ CFLAGS = -DDEFAULT_OS="\"$(DEFAULT_OS)\"" \
 	-DDEFAULT_WS="\"$(DEFAULT_WS)\"" \
 	-I.. \
 	-I"$(JAVA_HOME)\include" -I"$(JAVA_HOME)\include\win32" \
-	/c -Ox -DNDEBUG \
+	-Ox -DNDEBUG \
 	-DUNICODE -D_UNICODE -DWIN64 -D_WIN64 \
 	-MT -GS /guard:cf -DCOBJMACROS
 
 all: $(EXEC) $(DLL) $(CONSOLE)
 
 eclipseMain.obj: ../eclipseUnicode.h ../eclipseCommon.h ../eclipseMain.c 
-	cl $(CFLAGS) /Fo$*.obj ../eclipseMain.c
+	cl $(CFLAGS) -c ../eclipseMain.c
 
 eclipseMainConsole.obj: ../eclipseUnicode.h ../eclipseCommon.h ../eclipseMain.c 
-	cl $(CFLAGS) -D_WIN32_CONSOLE /Fo$*.obj ../eclipseMain.c
+	cl $(CFLAGS) -c -D_WIN32_CONSOLE /Fo$@ ../eclipseMain.c
 
 eclipseCommon.obj: ../eclipseCommon.h ../eclipseUnicode.h ../eclipseCommon.c
-	cl $(CFLAGS) /Fo$*.obj ../eclipseCommon.c
+	cl $(CFLAGS) -c ../eclipseCommon.c
 
 eclipse.obj: ../eclipseOS.h ../eclipseUnicode.h ../eclipse.c
-	cl $(CFLAGS) /Fo$*.obj ../eclipse.c
+	cl $(CFLAGS) -c ../eclipse.c
 
 eclipseUtil.obj: ../eclipseUtil.h ../eclipseUnicode.h ../eclipseUtil.c
-	cl $(CFLAGS) /Fo$*.obj ../eclipseUtil.c
+	cl $(CFLAGS) -c ../eclipseUtil.c
 
 eclipseConfig.obj: ../eclipseConfig.h ../eclipseUnicode.h ../eclipseConfig.c
-	cl $(CFLAGS) /Fo$*.obj ../eclipseConfig.c
+	cl $(CFLAGS) -c ../eclipseConfig.c
 
 eclipseWin.obj: ../eclipseOS.h ../eclipseUnicode.h eclipseWin.c
-	cl $(CFLAGS) /Fo$*.obj eclipseWin.c
+	cl $(CFLAGS) -c eclipseWin.c
 
 eclipseWinCommon.obj: ../eclipseCommon.h eclipseWinCommon.c
-	cl $(CFLAGS) /Fo$*.obj eclipseWinCommon.c
+	cl $(CFLAGS) -c eclipseWinCommon.c
 
 eclipseJNI.obj: ../eclipseCommon.h ../eclipseOS.h ../eclipseJNI.c
-	cl $(CFLAGS) /Fo$*.obj ../eclipseJNI.c
+	cl $(CFLAGS) -c ../eclipseJNI.c
 
 eclipseShm.obj: ../eclipseShm.h ../eclipseUnicode.h ../eclipseShm.c
-	cl $(CFLAGS) /Fo$*.obj ../eclipseShm.c
+	cl $(CFLAGS) -c ../eclipseShm.c
 
 $(EXEC): $(MAIN_OBJS) $(COMMON_OBJS) $(RES)
 	link $(LFLAGS) -subsystem:windows -entry:wmainCRTStartup \
@@ -103,7 +102,7 @@ $(CONSOLE): $(MAIN_CONSOLE_OBJS) $(COMMON_OBJS)
 		-out:$(CONSOLE) $(MAIN_CONSOLE_OBJS) $(COMMON_OBJS) $(LIBS)
 
 $(DLL): $(DLL_OBJS) $(COMMON_OBJS)
-	link $(LFLAGS) /PDB:NONE -dll /BASE:0x140000000 /DLL \
+	link $(LFLAGS) /PDB:NONE /DLL /BASE:0x140000000 \
 		-out:$(PROGRAM_LIBRARY) $(DLL_OBJS) $(COMMON_OBJS) $(DLL_LIBS)
 
 $(RES): $(PROGRAM_NAME).rc
