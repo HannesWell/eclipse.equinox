@@ -24,6 +24,8 @@
 
 #TODO: How are these values actually read by the compiler?
 # TODO: Test constants for other make files?!
+NODEBUG=1
+
 APPVER=6.0
 _WIN32_WINNT=0x0600
 
@@ -56,8 +58,8 @@ DLL_LIBS = kernel32.lib user32.lib comctl32.lib gdi32.lib Advapi32.lib libcmt.li
 	libvcruntime.lib libucrt.lib ole32.lib windowscodecs.lib
 
 L_FLAGS = /DYNAMICBASE /NXCOMPAT /HIGHENTROPYVA /guard:cf /NODEFAULTLIB /INCREMENTAL:NO /RELEASE /NOLOGO
-RES     = $(PROGRAM_NAME).res
-EXEC    = $(PROGRAM_OUTPUT)
+RES	= $(PROGRAM_NAME).res
+EXEC	= $(PROGRAM_OUTPUT)
 CONSOLE = $(PROGRAM_NAME)c.exe
 DLL    = $(PROGRAM_LIBRARY)
 wcflags = -DDEFAULT_OS="\"$(DEFAULT_OS)\"" \
