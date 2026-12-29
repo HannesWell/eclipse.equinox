@@ -1,4 +1,3 @@
-
 /*******************************************************************************
  * Copyright (c) 2000, 2026 IBM Corporation and others.
  *
@@ -69,14 +68,20 @@ void main(String[] args) throws Exception {
 	environment.put("DEFAULT_OS_ARCH", arch);
 	environment.put("JAVA_HOME", javaHome);
 
-	String makeTool = os == OperatingSystem.WINDOWS ? "nmake" : "make";
+	String makeTool = (os == OperatingSystem.WINDOWS) ? "nmake" : "make";
 	List<String> makeCommand = List.of(makeTool, "-f", switch (os) {
 	case LINUX -> "make_linux.mak";
 	case MACOS -> "make_cocoa.mak";
 	case WINDOWS -> "make_win64.mak";
 	});
 
-	Path workingDir = workingDirectory(ws);
+	Path workingDir = osWorkingDirectory(ws);
+
+	if (clean) {
+		IO.println("Cleaning working directory: " + workingDir);
+		clean(workingDir, programOutput);
+		IO.println();
+	}
 
 	IO.println("Building Equinox launcher binaries with " + String.join(" ", makeCommand));
 	IO.println("  at " + workingDir);
@@ -90,24 +95,19 @@ void main(String[] args) throws Exception {
 	commands.addAll(0, makeCommand);
 
 	if (os == OperatingSystem.WINDOWS) {
-		Path msvcHome = findVisualStudio();
+		Path msvcVarsallBat = findVisualStudioVarsallScript();
 		String buildArch = switch (arch) {
-		case "x86_64" -> "amd64";
+		case "x86_64" -> "amd64"; // amd64 is an alias for x64
 		case "aarch64" -> "arm64";
 		default -> throw new IllegalArgumentException("Unsupported target architecture: " + arch);
 		};
-		String processorArchitecture = System.getenv("PROCESSOR_ARCHITECTURE");
-		if (!processorArchitecture.equalsIgnoreCase(buildArch)) {
-			buildArch = processorArchitecture + "_" + buildArch;
+		String cpuArch = System.getenv("PROCESSOR_ARCHITECTURE");
+		if (!cpuArch.equalsIgnoreCase(buildArch)) {
+			buildArch = cpuArch + "_" + buildArch; // cross compile
 		}
-		commands.addAll(0, List.of(msvcHome.resolve(VC_VARSALL_BAT).toString(), buildArch, "&&"));
+		commands.addAll(0, List.of(msvcVarsallBat.toString(), buildArch, "&&"));
 	}
 	// TODO: Check mac too! There was a translation in case of ARM
-
-	if (clean) {
-		IO.println("Cleaning working directory: " + workingDir);
-		clean(workingDir, programOutput);
-	}
 
 	ProcessBuilder makeProcess = new ProcessBuilder(commands).directory(workingDir.toFile()).inheritIO();
 	makeProcess.environment().putAll(environment);
@@ -182,14 +182,12 @@ enum OperatingSystem {
 		if (id == null) { // id may be null
 			return null;
 		}
-		return Arrays.stream(OperatingSystem.values()) //
-				.filter(os -> os.identifier.equals(id)) //
+		return Arrays.stream(OperatingSystem.values()).filter(os -> os.identifier.equals(id)) //
 				.findFirst().orElseThrow(() -> new NoSuchElementException("No OS found with id: " + id));
 	}
 
 	static OperatingSystem ofWindowSystem(String ws) {
-		return Arrays.stream(OperatingSystem.values()) //
-				.filter(o -> o.defaultWindowingSystem.equals(ws)) //
+		return Arrays.stream(OperatingSystem.values()).filter(o -> o.defaultWindowingSystem.equals(ws)) //
 				.findFirst().orElseThrow(() -> new NoSuchElementException("No default OS for WS: " + ws));
 	}
 
@@ -223,18 +221,19 @@ String autoDetectCPUArchitecture() {
 	return arch;
 }
 
-Path workingDirectory(String ws) throws URISyntaxException, IOException {
-	Path workingDirectory = Path.of(".").toRealPath();
-	Path searchDirectory = workingDirectory;
+static final Path VERSION_MAKE_FILE = Path.of("library", "make_version.mak");
+
+Path osWorkingDirectory(String ws) throws URISyntaxException, IOException {
+	Path initialWorkingDirectory = Path.of(".").toRealPath();
+	Path searchDirectory = initialWorkingDirectory;
 	for (int i = 0; i < 2; i++) {
-		Optional<Path> makeFile = Files.walk(searchDirectory, 3).filter(f -> f.endsWith("make_version.mak"))
-				.findFirst();
-		if (makeFile.isPresent()) {
-			return makeFile.get().getParent().resolve(ws);
+		Path makeFile = searchDirectory.resolve(VERSION_MAKE_FILE);
+		if (Files.isRegularFile(makeFile)) {
+			return makeFile.getParent().resolve(ws);
 		}
 		searchDirectory = searchDirectory.getParent();
 	}
-	throw new IllegalStateException("Failed to determine source directory from " + workingDirectory);
+	throw new IllegalStateException("Failed to determine source directory from " + initialWorkingDirectory);
 }
 
 static final List<String> DELETED_EXTENSIONS = List.of(".o", ".obj", ".exp", ".res", ".lib", ".exe", ".so", ".dll");
@@ -271,11 +270,11 @@ String getEnvOrDefault(String name, String defaultValue) {
 
 static final Path VC_VARSALL_BAT = Path.of("VC/Auxiliary/Build/vcvarsall.bat");
 
-Path findVisualStudio() {
-	String version = getEnvOrDefault("MSVC_VERSION", "auto");
-	String edition = getEnvOrDefault("MSVC_EDITION", "auto");
+Path findVisualStudioVarsallScript() {
 	Path msvcHome = Optional.ofNullable(System.getenv("MSVC_HOME")).map(Path::of).orElse(null);
 	if (msvcHome == null) {
+		String version = getEnvOrDefault("MSVC_VERSION", "auto");
+		String edition = getEnvOrDefault("MSVC_EDITION", "auto");
 		msvcHome = Stream.of(System.getenv("ProgramFiles"), System.getenv("ProgramFiles(x86)")).map(Path::of)
 				.map(p -> p.resolve("Microsoft Visual Studio")) //
 				.mapMulti(appendPaths(version, "18", "2022", "2019")) //
@@ -286,15 +285,16 @@ Path findVisualStudio() {
 						return false;
 					}
 					return true;
-				}).findFirst().orElse(null);
+				}).findFirst().orElseThrow(() -> new IllegalStateException(
+						"Microsoft Visual Studio not found (for edition=" + edition + " version=" + version + ")"));
 	}
-	if (msvcHome == null || !Files.isDirectory(msvcHome)) {
-		System.err.println(
-				"WARNING: Microsoft Visual Studio not found (for edition=" + edition + " version=" + version + ")");
+	Path msvcVarsall = msvcHome.resolve(VC_VARSALL_BAT);
+	if (!Files.isRegularFile(msvcVarsall)) {
+		System.err.println("WARNING: Microsoft Visual Studio vcvarsall.bat not found in: " + msvcHome);
 	} else {
 		IO.println("-- VisualStudio '" + msvcHome + "' looks good, selected.");
 	}
-	return msvcHome;
+	return msvcVarsall;
 }
 
 BiConsumer<Path, Consumer<Path>> appendPaths(String value, String... autoPaths) {
