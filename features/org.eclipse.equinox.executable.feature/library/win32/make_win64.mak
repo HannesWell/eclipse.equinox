@@ -24,10 +24,9 @@
 
 #TODO: How are these values actually read by the compiler?
 # TODO: Test constants for other make files?!
-NODEBUG=1
-
-APPVER=6.0
-_WIN32_WINNT=0x0600
+APPVER=4.0
+_WIN32_WINNT=0x0400
+_WIN32_IE=0x0300
 
 !include <..\make_version.mak>
 
@@ -43,73 +42,68 @@ MAIN_CONSOLE_OBJS = eclipseMainConsole.obj
 COMMON_OBJS = eclipseConfig.obj eclipseCommon.obj   eclipseWinCommon.obj
 DLL_OBJS	= eclipse.obj  eclipseWin.obj  eclipseUtil.obj  eclipseJNI.obj eclipseShm.obj
 
-#TODO: Enable /WX?
-cflags = -Ox -DNDEBUG \
-	/Wall \
-	-DUNICODE \
-	-DCOBJMACROS /c -DUSE_ASSEMBLER -GS \
-	/guard:cf \
-	-DWIN64 -D_WIN64 \
-	-D_MT -MT \
-	$(CFLAGS)
 LIBS   = kernel32.lib user32.lib comctl32.lib libcmt.lib \
 	libvcruntime.lib libucrt.lib ole32.lib windowscodecs.lib
 DLL_LIBS = kernel32.lib user32.lib comctl32.lib gdi32.lib Advapi32.lib libcmt.lib version.lib \
 	libvcruntime.lib libucrt.lib ole32.lib windowscodecs.lib
-
-L_FLAGS = /DYNAMICBASE /NXCOMPAT /HIGHENTROPYVA /guard:cf /NODEFAULTLIB /INCREMENTAL:NO /RELEASE /NOLOGO
+# Linker flags
+LFLAGS = /DYNAMICBASE /NXCOMPAT /HIGHENTROPYVA /guard:cf /NODEFAULTLIB /INCREMENTAL:NO /RELEASE /NOLOGO
 RES	= $(PROGRAM_NAME).res
 EXEC	= $(PROGRAM_OUTPUT)
 CONSOLE = $(PROGRAM_NAME)c.exe
 DLL    = $(PROGRAM_LIBRARY)
-wcflags = -DDEFAULT_OS="\"$(DEFAULT_OS)\"" \
+# Compiler flags
+CFLAGS = -DDEFAULT_OS="\"$(DEFAULT_OS)\"" \
 	-DDEFAULT_OS_ARCH="\"$(DEFAULT_OS_ARCH)\"" \
 	-DDEFAULT_WS="\"$(DEFAULT_WS)\"" \
 	-I.. \
 	-I"$(JAVA_HOME)\include" -I"$(JAVA_HOME)\include\win32" \
-	$(cflags)
+	/c -Ox -DNDEBUG \
+	-DUNICODE -D_UNICODE -DWIN64 -D_WIN64 \
+	-MT -GS /guard:cf -DCOBJMACROS
+
 all: $(EXEC) $(DLL) $(CONSOLE)
 
 eclipseMain.obj: ../eclipseUnicode.h ../eclipseCommon.h ../eclipseMain.c 
-	cl $(wcflags) /Fo$*.obj ../eclipseMain.c
+	cl $(CFLAGS) /Fo$*.obj ../eclipseMain.c
 
 eclipseMainConsole.obj: ../eclipseUnicode.h ../eclipseCommon.h ../eclipseMain.c 
-	cl $(wcflags) -D_WIN32_CONSOLE /Fo$*.obj ../eclipseMain.c
+	cl $(CFLAGS) -D_WIN32_CONSOLE /Fo$*.obj ../eclipseMain.c
 
 eclipseCommon.obj: ../eclipseCommon.h ../eclipseUnicode.h ../eclipseCommon.c
-	cl $(wcflags) /Fo$*.obj ../eclipseCommon.c
+	cl $(CFLAGS) /Fo$*.obj ../eclipseCommon.c
 
 eclipse.obj: ../eclipseOS.h ../eclipseUnicode.h ../eclipse.c
-	cl $(wcflags) /Fo$*.obj ../eclipse.c
+	cl $(CFLAGS) /Fo$*.obj ../eclipse.c
 
 eclipseUtil.obj: ../eclipseUtil.h ../eclipseUnicode.h ../eclipseUtil.c
-	cl $(wcflags) /Fo$*.obj ../eclipseUtil.c
+	cl $(CFLAGS) /Fo$*.obj ../eclipseUtil.c
 
 eclipseConfig.obj: ../eclipseConfig.h ../eclipseUnicode.h ../eclipseConfig.c
-	cl $(wcflags) /Fo$*.obj ../eclipseConfig.c
+	cl $(CFLAGS) /Fo$*.obj ../eclipseConfig.c
 
 eclipseWin.obj: ../eclipseOS.h ../eclipseUnicode.h eclipseWin.c
-	cl $(wcflags) /Fo$*.obj eclipseWin.c
+	cl $(CFLAGS) /Fo$*.obj eclipseWin.c
 
 eclipseWinCommon.obj: ../eclipseCommon.h eclipseWinCommon.c
-	cl $(wcflags) /Fo$*.obj eclipseWinCommon.c
+	cl $(CFLAGS) /Fo$*.obj eclipseWinCommon.c
 
 eclipseJNI.obj: ../eclipseCommon.h ../eclipseOS.h ../eclipseJNI.c
-	cl $(wcflags) /Fo$*.obj ../eclipseJNI.c
+	cl $(CFLAGS) /Fo$*.obj ../eclipseJNI.c
 
 eclipseShm.obj: ../eclipseShm.h ../eclipseUnicode.h ../eclipseShm.c
-	cl $(wcflags) /Fo$*.obj ../eclipseShm.c
+	cl $(CFLAGS) /Fo$*.obj ../eclipseShm.c
 
 $(EXEC): $(MAIN_OBJS) $(COMMON_OBJS) $(RES)
-	link $(L_FLAGS) -subsystem:windows -entry:wmainCRTStartup \
+	link $(LFLAGS) -subsystem:windows -entry:wmainCRTStartup \
 		-out:$(PROGRAM_OUTPUT) $(MAIN_OBJS) $(COMMON_OBJS) $(RES) $(LIBS)
 
 $(CONSOLE): $(MAIN_CONSOLE_OBJS) $(COMMON_OBJS)
-	link $(L_FLAGS) -subsystem:console -entry:wmainCRTStartup \
+	link $(LFLAGS) -subsystem:console -entry:wmainCRTStartup \
 		-out:$(CONSOLE) $(MAIN_CONSOLE_OBJS) $(COMMON_OBJS) $(LIBS)
 
 $(DLL): $(DLL_OBJS) $(COMMON_OBJS)
-	link $(L_FLAGS) /PDB:NONE -dll /BASE:0x140000000 /DLL \
+	link $(LFLAGS) /PDB:NONE -dll /BASE:0x140000000 /DLL \
 		-out:$(PROGRAM_LIBRARY) $(DLL_OBJS) $(COMMON_OBJS) $(DLL_LIBS)
 
 $(RES): $(PROGRAM_NAME).rc
