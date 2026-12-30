@@ -53,13 +53,12 @@ CONSOLE = $(PROGRAM_NAME)c.exe
 DLL    = $(PROGRAM_LIBRARY)
 # Compiler flags
 CFLAGS = -DDEFAULT_OS="\"$(DEFAULT_OS)\"" \
-	-Wall -WX \
 	-DDEFAULT_OS_ARCH="\"$(DEFAULT_OS_ARCH)\"" \
 	-DDEFAULT_WS="\"$(DEFAULT_WS)\"" \
 	-I.. \
 	-I"$(JAVA_HOME)\include" -I"$(JAVA_HOME)\include\win32" \
 	-Ox -DNDEBUG \
-	-DUNICODE -DWIN64 -D_WIN64 \
+	-DUNICODE -D_UNICODE -DWIN64 -D_WIN64 \
 	-MT -GS /guard:cf -DCOBJMACROS
 
 all: $(EXEC) $(DLL) $(CONSOLE)
