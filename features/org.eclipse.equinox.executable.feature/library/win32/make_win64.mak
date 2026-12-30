@@ -28,7 +28,7 @@
 !include <..\make_version.mak>
 
 !IFNDEF PROGRAM_OUTPUT
-	PROGRAM_OUTPUT = eclipse.exe
+PROGRAM_OUTPUT = eclipse.exe
 !ENDIF
 # Separate filename from extention
 PROGRAM_NAME=$(PROGRAM_OUTPUT:.exe=)
@@ -105,5 +105,5 @@ $(DLL): $(DLL_OBJS) $(COMMON_OBJS)
 	link $(LFLAGS) /PDB:NONE /DLL /BASE:0x140000000 \
 		-out:$(PROGRAM_LIBRARY) $(DLL_OBJS) $(COMMON_OBJS) $(DLL_LIBS)
 
-$(RES): $(PROGRAM_NAME).rc
-    rc -r -fo $(RES) eclipse.rc
+$(RES): eclipse.rc
+	rc -r -fo $@ eclipse.rc

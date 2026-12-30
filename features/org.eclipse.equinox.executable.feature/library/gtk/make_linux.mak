@@ -32,7 +32,7 @@ DEFAULT_OS ?= $(shell uname -s | tr "[:upper:]" "[:lower:]")
 DEFAULT_WS ?= gtk
 DEFAULT_OS_ARCH ?= $(shell uname -m)
 PROGRAM_OUTPUT ?= eclipse
-PROGRAM_LIBRARY = $(PROGRAM_OUTPUT)_$(LIB_VERSION).so
+PROGRAM_LIBRARY = eclipse_$(LIB_VERSION).so
 
 ifeq ($(M_ARCH),)
 ifeq ($(DEFAULT_OS_ARCH),ppc64le)

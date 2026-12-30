@@ -27,7 +27,7 @@ export MACOSX_DEPLOYMENT_TARGET := 11
 
 #default value for PROGRAM_OUTPUT
 PROGRAM_OUTPUT ?= eclipse
-PROGRAM_LIBRARY = $(PROGRAM_OUTPUT)_$(LIB_VERSION).so
+PROGRAM_LIBRARY = eclipse_$(LIB_VERSION).so
 
 # Define the object modules to be compiled and flags.
 MAIN_OBJS = eclipseMain.o eclipseCocoaMain.o
